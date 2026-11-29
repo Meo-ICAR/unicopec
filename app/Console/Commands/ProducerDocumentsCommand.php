@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\IncomingEmail;
+use App\Services\Mail\AuditReplyDocuments;
 use App\Services\Mail\ProducerDocuments;
 use Illuminate\Console\Command;
 
@@ -15,7 +16,7 @@ class ProducerDocumentsCommand extends Command
 
     protected $description = 'Archivia gli allegati delle email dei produttori tra i loro documenti nel core, con il tipo documento appropriato';
 
-    public function handle(ProducerDocuments $documents): int
+    public function handle(ProducerDocuments $documents, AuditReplyDocuments $audits): int
     {
         $emails = IncomingEmail::query()
             ->when($this->argument('email'), fn ($q, $id) => $q->whereKey($id))
@@ -26,6 +27,18 @@ class ProducerDocumentsCommand extends Command
         $total = 0;
 
         foreach ($emails as $email) {
+            // Risposta a una verifica ispettiva: gli allegati vanno sull'audit del produttore, non tra i suoi documenti.
+            $onAudit = $audits->store($email);
+
+            if ($onAudit !== null) {
+                foreach ($onAudit as $document) {
+                    $total++;
+                    $this->line(sprintf('#%d %-34s → audit %s', $email->id, mb_substr((string) $document->name, 0, 34), $document->documentable_id));
+                }
+
+                continue;
+            }
+
             foreach ($documents->store($email) as $document) {
                 $total++;
                 $this->line(sprintf('#%d %-34s → %s (%s)', $email->id, mb_substr((string) $document->name, 0, 34), $document->documentType?->name ?? 'senza tipo', $document->documentable_id));
