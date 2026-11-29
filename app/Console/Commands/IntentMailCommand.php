@@ -43,6 +43,11 @@ class IntentMailCommand extends Command
             $this->line(sprintf('#%d %-22s %.2f  %s', $email->id, $result['intent'], $result['confidence'], mb_substr((string) $email->subject, 0, 60)));
 
             if ($result['intent'] === 'nessuna') {
+                // Senza questo evento l'email risulta «non ancora letta» e ogni ora torna in testa alla coda, rimandata all'AI (costo).
+                if ($this->option('save')) {
+                    EmailEvent::record($email, EmailEvent::INTENT, 'ok', 'Richiesta: nessuna', $result);
+                }
+
                 continue;
             }
 
