@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "74064796d9297c318cd956a2658c9416",
+    "content-hash": "26e4071dbf708e60a84d47536397dabb",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -2641,6 +2641,78 @@
             "time": "2026-08-24T17:13:02+00:00"
         },
         {
+            "name": "inspector-apm/inspector-laravel",
+            "version": "5.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/inspector-apm/inspector-laravel.git",
+                "reference": "3f4f1a6c5ce465240b07798ef81ceb2832cab2ab"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/inspector-apm/inspector-laravel/zipball/3f4f1a6c5ce465240b07798ef81ceb2832cab2ab",
+                "reference": "3f4f1a6c5ce465240b07798ef81ceb2832cab2ab",
+                "shasum": ""
+            },
+            "require": {
+                "illuminate/console": "^12.0|^13.0",
+                "illuminate/contracts": "^12.0|^13.0",
+                "illuminate/support": "^12.0|^13.0",
+                "inspector-apm/inspector-php": "^3.17.0",
+                "php": "^8.3"
+            },
+            "require-dev": {
+                "friendsofphp/php-cs-fixer": "^3.75",
+                "larastan/larastan": "^3.0",
+                "laravel/ai": "^0.10",
+                "livewire/livewire": "^3.7|^4.0",
+                "orchestra/testbench": "^10.0|^11.0",
+                "rector/rector": "^1.0|^2.2",
+                "tomasvotruba/type-coverage": "^0.2|^2.0"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "aliases": {
+                        "Inspector": "Inspector\\Laravel\\Facades\\Inspector"
+                    },
+                    "providers": [
+                        "Inspector\\Laravel\\InspectorServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "files": [
+                    "src/helpers.php"
+                ],
+                "psr-4": {
+                    "Inspector\\Laravel\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Valerio Barbera",
+                    "email": "valerio@inspector.dev"
+                }
+            ],
+            "description": "Code Execution Monitoring, built for developers.",
+            "keywords": [
+                "inspector",
+                "laravel",
+                "monitoring",
+                "php"
+            ],
+            "support": {
+                "issues": "https://github.com/inspector-apm/inspector-laravel/issues",
+                "source": "https://github.com/inspector-apm/inspector-laravel/tree/5.0.0"
+            },
+            "time": "2026-07-23T15:29:50+00:00"
+        },
+        {
             "name": "inspector-apm/inspector-php",
             "version": "3.19.1",
             "source": {
@@ -4231,7 +4303,7 @@
             "dist": {
                 "type": "path",
                 "url": "../unico-core",
-                "reference": "5c3efdef3ca70119b3c0ce013fc29700dc5bc34e"
+                "reference": "1909b96267201c37941e8df281ce30ecc714c1c7"
             },
             "require": {
                 "filament/filament": "^5.10",

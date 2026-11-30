@@ -10,6 +10,7 @@
         "dutchcodingcompany/filament-socialite": "^3.2",
         "filament/filament": "^5.11",
         "filament/spatie-laravel-media-library-plugin": "^5.11",
+        "inspector-apm/inspector-laravel": "^5.0",
         "laravel/framework": "^13.17",
         "laravel/socialite": "^5.28",
         "laravel/tinker": "^3.0",
