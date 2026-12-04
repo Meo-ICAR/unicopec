@@ -14,6 +14,7 @@ class ClassifyMailCommand extends Command
     protected $signature = 'mail:classify
         {--limit=50 : Massimo di email classificate}
         {--reclassify : Riclassifica anche quelle già classificate (le ricevute del gestore PEC restano tali)}
+        {--no-ai : Solo regole certe: nessuna chiamata AI, le email senza regola restano da classificare}
         {--dry-run : Mostra l\'esito senza salvare né comunicare a UnicoBPM}';
 
     protected $description = 'Classifica le email non ancora classificate (regole certe, poi AI) e comunica a UnicoBPM l\'evento email.ricevuta';
@@ -25,11 +26,17 @@ class ClassifyMailCommand extends Command
             ->where(fn ($q) => $q->whereNull('classification')->orWhere('classification', '!=', EmailCategory::ProviderNotification->value))
             ->orderBy('received_at')->limit((int) $this->option('limit'))->get();
 
-        $done = $failed = 0;
+        $done = $failed = $skipped = 0;
 
         foreach ($emails as $email) {
             try {
-                $result = $classifier->classify($email);
+                $result = $classifier->classify($email, ! $this->option('no-ai'));
+
+                if ($result === null) {
+                    $skipped++;
+
+                    continue;
+                }
             } catch (\Throwable $e) {
                 $failed++;
                 $this->error("#{$email->id}: ".$e->getMessage());
@@ -49,7 +56,7 @@ class ClassifyMailCommand extends Command
             $done++;
         }
 
-        $this->info("Classificate {$done}, errori {$failed}".($this->option('dry-run') ? ' (dry-run: nulla salvato)' : '').'.');
+        $this->info("Classificate {$done}, errori {$failed}".($skipped ? ", senza regola (restano da classificare) {$skipped}" : '').($this->option('dry-run') ? ' (dry-run: nulla salvato)' : '').'.');
 
         return $failed > 0 && $done === 0 && ! $this->option('dry-run') ? self::FAILURE : self::SUCCESS;
     }

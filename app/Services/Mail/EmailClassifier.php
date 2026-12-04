@@ -24,12 +24,13 @@ Choose the ONE category that best matches what the sender wants or notifies; use
 "confidence" is a number from 0 to 1.
 TXT;
 
-    public function classify(IncomingEmail $email): Classification
+    /** @param bool $useAi false: solo regole certe, nessuna chiamata AI; senza regola corrispondente ritorna null */
+    public function classify(IncomingEmail $email, bool $useAi = true): ?Classification
     {
-        return $this->byRules($email) ?? $this->byAi($email);
+        return $this->byRules($email, $useAi) ?? ($useAi ? $this->byAi($email) : null);
     }
 
-    private function byRules(IncomingEmail $email): ?Classification
+    private function byRules(IncomingEmail $email, bool $useAi = true): ?Classification
     {
         if ($email->classification === EmailCategory::ProviderNotification->value) {
             return new Classification(EmailCategory::ProviderNotification, 'bassa', 'Ricevuta o notifica automatica del gestore PEC.', 1.0, 'rules');
@@ -38,7 +39,11 @@ TXT;
         $rule = app(RuleMatcher::class)->firstMatch($email);
 
         // Le regole sicure decidono l'argomento; urgenza e sintesi le dà comunque l'AI se disponibile.
-        return $rule ? $this->enrich($email, $rule->category, $rule->id) : null;
+        if (! $rule) {
+            return null;
+        }
+
+        return $useAi ? $this->enrich($email, $rule->category, $rule->id) : new Classification($rule->category, 'normale', (string) $email->subject, 1.0, 'rules', $rule->id);
     }
 
     /** Categoria decisa dalle regole: l'AI (se configurata) aggiunge solo urgenza e sintesi. */
