@@ -26,6 +26,16 @@ class ProducerDocumentsCommand extends Command
 
         $total = 0;
 
+        // Le risposte alle verifiche ispettive si esaminano tutte, indipendentemente dal limite (che prende le email più vecchie).
+        if (! $this->argument('email')) {
+            foreach ($audits->candidates()->get() as $email) {
+                foreach ($audits->store($email) ?? [] as $document) {
+                    $total++;
+                    $this->line(sprintf('#%d %-34s → audit %s', $email->id, mb_substr((string) $document->name, 0, 34), $document->documentable_id));
+                }
+            }
+        }
+
         foreach ($emails as $email) {
             // Risposta a una verifica ispettiva: gli allegati vanno sull'audit del produttore, non tra i suoi documenti.
             $onAudit = $audits->store($email);

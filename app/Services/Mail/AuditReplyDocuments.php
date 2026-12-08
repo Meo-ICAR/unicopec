@@ -3,6 +3,7 @@
 namespace App\Services\Mail;
 
 use App\Models\IncomingEmail;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Unico\Core\Documents\Listeners\AnalyzeUploadedDocument;
@@ -28,6 +29,21 @@ class AuditReplyDocuments
     private const SIGNATURE_MAX_BYTES = 204800;
 
     public function __construct(private ProducerDocuments $producers) {}
+
+    /**
+     * Le email con allegati che sembrano risposte a una verifica. Si esaminano tutte a ogni giro: il comando generale prende
+     * solo le più vecchie, e le risposte recenti non verrebbero mai raggiunte. Il controllo preciso resta in store().
+     *
+     * @return Builder<IncomingEmail>
+     */
+    public function candidates(): Builder
+    {
+        return IncomingEmail::query()
+            ->where(fn ($q) => $q->where('subject', 'like', '%verifica collaborator%')->orWhere('subject', 'like', '%verifiche ispettiv%')
+                ->orWhere('subject', 'like', '%verifica ispettiv%')->orWhere('subject', 'like', '%verifiche collaborator%'))
+            ->whereHas('media', fn ($q) => $q->where('collection_name', IncomingEmail::ATTACHMENTS))
+            ->orderBy('received_at');
+    }
 
     /**
      * @return Collection<int, Document>|null null se l'email non risponde a un audit aperto del suo mittente; altrimenti i documenti creati ora
