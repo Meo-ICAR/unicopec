@@ -82,6 +82,45 @@ class IncomingEmail extends Model implements HasMedia
         return trim($text);
     }
 
+    /** @return array<int, string> indirizzi da evidenziare (config pec.highlight_addresses), in minuscolo */
+    public static function highlightAddresses(): array
+    {
+        return array_values(array_map('mb_strtolower', (array) config('pec.highlight_addresses', [])));
+    }
+
+    /** «in» se l'email arriva da un indirizzo evidenziato, «out» se è indirizzata a uno di essi (A o copia), altrimenti null. */
+    public function highlightDirection(): ?string
+    {
+        $addresses = self::highlightAddresses();
+
+        if (in_array(mb_strtolower((string) $this->from_email), $addresses, true)) {
+            return 'in';
+        }
+
+        $recipients = collect([...($this->to ?? []), ...($this->cc ?? [])])->pluck('email')->map(fn ($e) => mb_strtolower((string) $e));
+
+        return $recipients->intersect($addresses)->isNotEmpty() ? 'out' : null;
+    }
+
+    public function scopeHighlighted($query, ?string $direction = null)
+    {
+        $addresses = self::highlightAddresses();
+
+        return $query->where(function ($q) use ($addresses, $direction) {
+            foreach ($addresses as $address) {
+                if ($direction !== 'out') {
+                    $q->orWhere('from_email', $address);
+                }
+                if ($direction !== 'in') {
+                    $q->orWhere('to', 'like', '%"'.$address.'"%')->orWhere('cc', 'like', '%"'.$address.'"%');
+                }
+            }
+            if ($addresses === []) {
+                $q->whereRaw('0 = 1');
+            }
+        });
+    }
+
     public function outcome(): array
     {
         return EmailAnomalies::outcome($this);

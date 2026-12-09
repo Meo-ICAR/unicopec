@@ -15,6 +15,9 @@ return [
         'from_account_id' => env('PEC_FORWARD_FROM_ACCOUNT_ID'),
     ],
 
+    // Indirizzi da evidenziare nell'elenco delle email: quelle ricevute da loro («Da») o che li hanno tra destinatari e copia («A»).
+    'highlight_addresses' => array_filter(array_map('trim', explode(',', (string) env('PEC_HIGHLIGHT_ADDRESSES', 'paolo.bacci@tin.it')))),
+
     // Fuso orario che decide l'anno del protocollo (la numerazione riparte a Capodanno italiano, non UTC).
     'protocol_timezone' => env('PEC_PROTOCOL_TIMEZONE', 'Europe/Rome'),
 

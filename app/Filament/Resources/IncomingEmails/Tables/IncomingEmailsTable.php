@@ -40,6 +40,13 @@ class IncomingEmailsTable
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['related', 'company', 'mailAccount', 'events']))
             ->columns([
                 TextColumn::make('received_at')->label('Ricevuta')->dateTime('d/m/Y H:i')->sortable(),
+                TextColumn::make('highlight')
+                    ->label('Evidenziata')
+                    ->badge()
+                    ->state(fn (IncomingEmail $record) => match ($record->highlightDirection()) {'in' => 'Da Bacci', 'out' => 'A Bacci', default => null})
+                    ->color(fn (?string $state) => $state === 'Da Bacci' ? 'warning' : 'info')
+                    ->icon('heroicon-o-star')
+                    ->placeholder('—'),
                 TextColumn::make('from_email')->label('Mittente')->searchable()->limit(30)->tooltip(fn ($record) => $record->from_name),
                 TextColumn::make('subject')->label('Oggetto')->searchable()->limit(55)->tooltip(fn ($record) => $record->subject)->wrap(),
                 TextColumn::make('classification')
@@ -67,6 +74,7 @@ class IncomingEmailsTable
                 TextColumn::make('mailAccount.email_address')->label('Casella')->toggleable(isToggledHiddenByDefault: true),
                 IconColumn::make('is_read')->label('Letta')->boolean()->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->recordClasses(fn (IncomingEmail $record) => $record->highlightDirection() ? 'bg-amber-50 dark:bg-amber-500/10' : null)
             ->defaultSort('received_at', 'desc')
             ->groups(self::groups())
             ->filters([
@@ -74,6 +82,7 @@ class IncomingEmailsTable
                 Filter::make('ultimi_7_giorni')->label('Ultimi 7 giorni')->query(fn (Builder $query) => $query->where('received_at', '>=', now()->subDays(7))->where(fn ($q) => $q->whereNull('classification')->orWhere('classification', '!=', EmailCategory::ProviderNotification->value))),
                 Filter::make('inoltrate_7g')->label('Inoltrate negli ultimi 7 giorni')->query(fn (Builder $query) => $query->whereHas('events', fn ($e) => $e->where('kind', EmailEvent::FORWARDED)->whereIn('status', ['ok', 'warning'])->where('created_at', '>=', now()->subDays(7)))),
                 Filter::make('bpm_7g')->label('Processo BPM avviato negli ultimi 7 giorni')->query(fn (Builder $query) => $query->whereHas('events', fn ($e) => $e->where('kind', EmailEvent::BPM_EVENT)->where('status', 'ok')->where('created_at', '>=', now()->subDays(7)))),
+                Filter::make('evidenziate')->label('In entrata/uscita da '.implode(', ', IncomingEmail::highlightAddresses()))->query(fn (Builder $query) => $query->highlighted()),
                 Filter::make('da_smistare')->label('Da smistare')->query(fn (Builder $query) => $query->where(fn ($q) => $q->whereNull('classification')->orWhere(fn ($q) => $q->whereIn('classification', collect(EmailCategory::cases())->filter->isRoutable()->map->value->all())->whereNull('related_id')))),
                 Filter::make('con_anomalie')->label('Con anomalie')->query(fn (Builder $query) => $query->withAnomalies()),
                 Filter::make('senza_referente')->label('Senza referente')->query(fn (Builder $query) => $query->whereNull('related_id')->whereNotIn('classification', [EmailCategory::ProviderNotification->value, EmailCategory::NonRilevante->value])),
