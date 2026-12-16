@@ -58,7 +58,7 @@ class ProducerDocuments
         $types = DocumentType::query()->whereIn('code', self::TYPE_CODES)->get();
 
         foreach ($email->getMedia(IncomingEmail::ATTACHMENTS) as $media) {
-            if ($this->skip($media) || $this->exists($email, $media)) {
+            if ($this->skip($media)) {
                 continue;
             }
 
@@ -68,20 +68,46 @@ class ProducerDocuments
                 if ($this->clientDocs->isClientDocument($media->file_name)) {
                     $target = $this->clientDocs->match((string) $email->subject, $media->file_name);
 
-                    if ($target !== null) {
+                    if ($target !== null && ! $this->exists($email, $media, $target['type'])) {
                         $created->push($this->copy($email, $producer, $media, $types, $target));
                     }
 
                     continue;
                 }
 
-                $created->push($this->copy($email, $producer, $media, $types));
+                if (! $this->exists($email, $media, 'fornitore')) {
+                    $created->push($this->copy($email, $producer, $media, $types));
+                }
             } catch (\Throwable $e) {
                 Log::warning('Allegato non archiviato tra i documenti del produttore', ['incoming_email_id' => $email->id, 'media_id' => $media->id, 'error' => mb_substr($e->getMessage(), 0, 200)]);
             }
         }
 
         return $created;
+    }
+
+    /** Aggiunge alla scheda del produttore un allegato con il tipo documento deciso da chi chiama (es. documenti di audit), senza AI. */
+    public function addToProducer(IncomingEmail $email, Fornitore $producer, Media $media, int $typeId, array $extraMeta = []): ?Document
+    {
+        if ($this->exists($email, $media, 'fornitore')) {
+            return null;
+        }
+
+        $document = Document::query()->create([
+            'company_id' => $email->company_id,
+            'documentable_type' => 'fornitore',
+            'documentable_id' => (string) $producer->getKey(),
+            'name' => $media->file_name,
+            'status' => DocumentStatus::UPLOADED,
+            'document_type_id' => $typeId,
+            'metadata' => ['source' => $this->source($email, $media), 'incoming_email_id' => $email->id, 'subject' => mb_substr((string) $email->subject, 0, 200), 'received_at' => $email->received_at?->toIso8601String()] + $extraMeta,
+        ]);
+
+        $extracted = array_filter(['extracted_text' => mb_substr((string) $media->getCustomProperty('extracted_text', ''), 0, 60000), 'extracted_method' => $media->getCustomProperty('extracted_method')]);
+
+        AnalyzeUploadedDocument::suspendedWhile(fn () => $document->addMedia($media->getPath())->preservingOriginal()->usingFileName($media->file_name)->withCustomProperties($extracted)->toMediaCollection(Document::COLLECTION));
+
+        return $document->fresh();
     }
 
     private function skip(Media $media): bool
@@ -95,9 +121,9 @@ class ProducerDocuments
             || (bool) preg_match('/^(image|img|logo|outlook|screenshot|signature|firma|inline|cid)[-_ a-z0-9]{0,30}\.(png|jpe?g|gif|bmp|webp)$/i', (string) $media->file_name);
     }
 
-    private function exists(IncomingEmail $email, Media $media): bool
+    private function exists(IncomingEmail $email, Media $media, string $type = 'fornitore'): bool
     {
-        return Document::query()->where('metadata->source', $this->source($email, $media))->exists();
+        return Document::query()->where('documentable_type', $type)->where('metadata->source', $this->source($email, $media))->exists();
     }
 
     private function source(IncomingEmail $email, Media $media): string
